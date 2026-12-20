@@ -1,40 +1,30 @@
-# Welcome to your Convex + React (Vite) app
+# Changelog Watcher
 
-This is a [Convex](https://convex.dev/) project created with [`npm create convex`](https://www.npmjs.com/package/create-convex).
+Paste a pricing page, changelog or docs URL. Firecrawl scrapes it on a schedule, Convex stores each snapshot and the diff against the last one, and a live feed shows what changed. A new change appears in every open tab without a reload.
 
-After the initial setup (<2 minutes) you'll have a working full-stack app using:
+Live: https://changelog-watcher.vercel.app
 
-- Convex as your backend (database, server logic)
-- [React](https://react.dev/) as your frontend (web page interactivity)
-- [Vite](https://vitest.dev/) for optimized web hosting
-- [Tailwind](https://tailwindcss.com/) for building great looking accessible UI
+Built for [Build Break](https://buildbreak.sh) week 1 with [Convex](https://www.convex.dev) and [Firecrawl](https://firecrawl.dev). The build log is in [`hackathon.md`](./hackathon.md).
 
-## Get started
+## How it works
 
-If you just cloned this codebase and didn't use `npm create convex`, run:
+- **Firecrawl:** `convex/scrape.ts` is a Convex action that calls `https://api.firecrawl.dev/v2/scrape` with `formats: ["markdown"]` and `maxAge: 0` (so every check is a fresh scrape, not Firecrawl's 2-day cache).
+- **Convex:**
+  - `convex/schema.ts`: `sites`, `snapshots`, `changes` and `events` tables, with indexes.
+  - `convex/sites.ts`: queries for the board and feed, mutations for adding URLs and "Check now", and the mutation that stores a snapshot and its diff.
+  - `convex/crons.ts`: re-scrapes every URL every 6 hours, and expires user-added URLs after 48 hours.
+  - The React UI uses `useQuery`, so the board and feed update live.
+- **Diffing:** `convex/diff.ts` compares snapshots line by line and writes a one-line summary from heuristics (price changes, new versions, new headings). No LLM is used.
+- **Limits:** public http(s) URLs only, at most 10 URLs on the board, 5 URL adds per hour, 10 "Check now" requests per 10 minutes, and a 30-second cooldown per URL. There is no sign-in; the board is public.
 
-```
+## Run it locally
+
+```bash
 npm install
-npm run dev
+npx convex dev            # creates a dev deployment and writes .env.local
+npx convex env set FIRECRAWL_API_KEY <your key>
+npx convex run sites:seed # adds the 3 demo URLs
+npm run dev               # or: npx vite
 ```
 
-If you're reading this README on GitHub and want to use this template, run:
-
-```
-npm create convex@latest -- -t react-vite
-```
-
-## Learn more
-
-To learn more about developing your project with Convex, check out:
-
-- The [Tour of Convex](https://docs.convex.dev/get-started) for a thorough introduction to Convex principles.
-- The rest of [Convex docs](https://docs.convex.dev/) to learn about all Convex features.
-- [Stack](https://stack.convex.dev/) for in-depth articles on advanced topics.
-
-## Join the community
-
-Join thousands of developers building full-stack apps with Convex:
-
-- Join the [Convex Discord community](https://convex.dev/community) to get help in real-time.
-- Follow [Convex on GitHub](https://github.com/convex/), star and contribute to the open-source implementation of Convex.
+Checks: `npm run build`, `npm run lint`, `node scripts/diff.check.ts`.
